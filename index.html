@@ -1,0 +1,266 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thai Smartcard MQTT Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M17 22h30v8H17zm6 14h18v8H23z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero panel reveal">
+      <div class="hero-copy-block">
+        <p class="eyebrow">Experimental smartcard test bench</p>
+        <h1>Thai Smartcard MQTT Web App</h1>
+        <p class="hero-copy">
+          Static prototype for testing the confirmed browser-to-localhost smartcard workflow:
+          smartcard reader -> local Mosquitto broker -> browser WebSocket -> website/backend.
+        </p>
+      </div>
+
+      <div class="hero-status">
+        <div class="status-card">
+          <span class="mini-label">Current smartcard state</span>
+          <div id="currentStatusBadge" class="badge badge-waiting">WAITING</div>
+          <p id="currentStatusText" class="status-copy">Waiting for MQTT events.</p>
+        </div>
+
+        <div class="status-meta">
+          <div class="meta-pill">
+            <span class="mini-label">Last update</span>
+            <strong id="lastUpdated">-</strong>
+          </div>
+          <div class="meta-pill">
+            <span class="mini-label">Display source</span>
+            <strong id="dataSourceLabel">No payload yet</strong>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <section class="panel panel-connection reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Broker connection</p>
+            <h2>Local MQTT over WebSocket</h2>
+          </div>
+          <div id="brokerStateBadge" class="badge badge-disconnected">Disconnected</div>
+        </div>
+
+        <p id="brokerStatusText" class="support-copy">
+          Not connected to the local broker yet.
+        </p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Broker URL</span>
+            <input id="brokerUrlInput" type="text" value="ws://localhost:10884/mqtt" spellcheck="false">
+          </label>
+
+          <label class="field">
+            <span>Topic</span>
+            <input id="topicInput" type="text" value="moph/ict/mqtt" spellcheck="false">
+          </label>
+        </div>
+
+        <div class="button-row">
+          <button id="connectButton" class="button button-primary" type="button">Connect broker</button>
+          <button id="disconnectButton" class="button" type="button">Disconnect</button>
+          <button id="setWaitingButton" class="button button-ghost" type="button">Reset to WAITING</button>
+        </div>
+
+        <p class="microcopy">
+          Expected reader-side endpoints: MQTT TCP <code>127.0.0.1:10883</code>, WebSocket
+          <code>ws://localhost:10884/mqtt</code>, topic <code>moph/ict/mqtt</code>.
+          If this page is served over HTTPS, some browsers may block insecure localhost access.
+        </p>
+      </section>
+
+      <section class="panel panel-result reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Interpreted payload</p>
+            <h2>Latest Card Snapshot</h2>
+          </div>
+          <button id="clearCardButton" class="button" type="button">Clear snapshot</button>
+        </div>
+
+        <div class="result-layout">
+          <div class="data-grid">
+            <article class="data-card">
+              <span class="mini-label">CID / PID</span>
+              <strong id="cidValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">First name</span>
+              <strong id="firstNameValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Last name</span>
+              <strong id="lastNameValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Full name</span>
+              <strong id="fullNameValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Thai name</span>
+              <strong id="thaiNameValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">English name</span>
+              <strong id="englishNameValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Birth date</span>
+              <strong id="birthDateValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Gender</span>
+              <strong id="genderValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Issue date</span>
+              <strong id="issueDateValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Expire date</span>
+              <strong id="expireDateValue">-</strong>
+            </article>
+            <article class="data-card">
+              <span class="mini-label">Issuer</span>
+              <strong id="issuerValue">-</strong>
+            </article>
+            <article class="data-card data-card-wide">
+              <span class="mini-label">Address</span>
+              <strong id="addressValue">-</strong>
+            </article>
+          </div>
+
+          <aside class="photo-card">
+            <span class="mini-label">Photo preview</span>
+            <img id="cardPhoto" alt="Card photo preview" hidden>
+            <p id="photoStatus" class="support-copy">No image payload detected.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="panel panel-manual reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Manual notes</p>
+            <h2>Notes or Test Payload</h2>
+          </div>
+        </div>
+
+        <label class="field field-stack">
+          <span>Textarea</span>
+          <textarea id="manualInput" rows="12" placeholder="Paste notes, raw JSON, or simple test text here. Click &quot;Apply as test payload&quot; only when you want the display panels to use it."></textarea>
+        </label>
+
+        <div class="button-row">
+          <button id="applyManualButton" class="button button-primary" type="button">Apply as test payload</button>
+          <button id="clearManualButton" class="button" type="button">Clear textarea</button>
+        </div>
+
+        <p id="manualStatusLine" class="microcopy">
+          Displayed card data source: no payload yet.
+        </p>
+      </section>
+
+      <section class="panel panel-timeline reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Live activity</p>
+            <h2>Event Timeline</h2>
+          </div>
+          <button id="clearLogsButton" class="button" type="button">Clear logs</button>
+        </div>
+
+        <ul id="timelineList" class="timeline">
+          <li class="timeline-empty">No events yet.</li>
+        </ul>
+      </section>
+
+      <section class="panel panel-debug reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Diagnostics</p>
+            <h2>Raw Payload Debug</h2>
+          </div>
+        </div>
+
+        <p class="microcopy">
+          Latest raw MQTT/manual payload after safe parsing. Large payloads may be truncated in the UI for readability.
+        </p>
+        <pre id="rawPayloadOutput" class="debug-box">No payload received yet.</pre>
+      </section>
+
+      <section class="panel panel-eform reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Local agent probe</p>
+            <h2>EFormAgent Diagnostic</h2>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Base URL</span>
+            <input id="agentBaseUrlInput" type="text" value="http://localhost:8189" spellcheck="false">
+          </label>
+
+          <label class="field">
+            <span>Paths to try</span>
+            <input id="agentPathsInput" type="text" value="/api/smartcard/read, /api/health, /" spellcheck="false">
+          </label>
+        </div>
+
+        <div class="button-row">
+          <button id="probeAgentButton" class="button button-primary" type="button">Probe EFormAgent</button>
+        </div>
+
+        <p class="microcopy">
+          Browser probes only test localhost reachability. They cannot prove business usage, permissions, or whether the
+          service is the real production integration path.
+        </p>
+
+        <ul id="agentProbeResults" class="probe-results">
+          <li class="probe-empty">No probe has been run yet.</li>
+        </ul>
+      </section>
+
+      <section class="panel panel-mock reveal">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Offline testing</p>
+            <h2>Mock/Test Mode</h2>
+          </div>
+        </div>
+
+        <label class="toggle-row" for="mockModeToggle">
+          <input id="mockModeToggle" type="checkbox">
+          <span>Enable mock payload buttons for testing without a reader or local MQTT.</span>
+        </label>
+
+        <div class="button-row button-row-wrap">
+          <button id="mockEnteredButton" class="button button-ghost" type="button" disabled>Mock CARD_ENTERED</button>
+          <button id="mockDataButton" class="button button-ghost" type="button" disabled>Mock DATA_RETRIEVED</button>
+          <button id="mockRemovedButton" class="button button-ghost" type="button" disabled>Mock CARD_REMOVED</button>
+        </div>
+
+        <p class="microcopy">
+          Useful when serving the app from GitHub Pages or any environment where localhost WebSocket access is unavailable.
+        </p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
